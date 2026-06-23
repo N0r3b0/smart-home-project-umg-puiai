@@ -1,0 +1,61 @@
+// Prisma schema for the Smart Home backend.
+// Docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+/// A physical (or, for now, mocked) smart-home device exposed over Zigbee/MQTT.
+model Device {
+  /// Internal primary key (UUID).
+  id String @id @default(uuid())
+
+  /// Human readable name, e.g. "Żarówka Salon".
+  name String
+
+  /// Unique Zigbee IEEE address. Also used as the zigbee2mqtt friendly name / topic.
+  ieeeAddress String @unique
+
+  /// Device category: 'light', 'outlet', 'sensor', ...
+  type String
+
+  /// Current state. For actuators: 'ON' / 'OFF'. For sensors: a serialized reading.
+  state String @default("OFF")
+
+  /// Last time we received any update from / about this device.
+  lastSeen DateTime @default(now())
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  logs ActionLog[]
+
+  @@index([type])
+  @@map("devices")
+}
+
+/// Audit trail of every action performed on a device (commands and reported changes).
+model ActionLog {
+  id String @id @default(uuid())
+
+  /// FK to the device the action relates to.
+  deviceId String
+  device   Device @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+
+  /// What happened, e.g. 'toggle', 'mqtt_report', 'command'.
+  action String
+
+  /// The value associated with the action, e.g. 'ON', 'OFF', '23.4'.
+  value String
+
+  timestamp DateTime @default(now())
+
+  @@index([deviceId])
+  @@index([timestamp])
+  @@map("action_logs")
+}
